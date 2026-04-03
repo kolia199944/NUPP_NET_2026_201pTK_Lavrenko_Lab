@@ -1,0 +1,10 @@
+[
+  {
+    "CapacityWatts": 3000,
+    "BatteryVoltage": 24,
+    "IsHybrid": true,
+    "Id": "1393e25d-9068-43ed-b1a5-174489152d01",
+    "Brand": "Must",
+    "Model": "PV18-3024 Pro"
+  }
+]
