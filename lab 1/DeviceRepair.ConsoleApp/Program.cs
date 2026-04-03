@@ -1,58 +1,70 @@
 using System;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using DeviceRepair.Common;
 
 namespace DeviceRepair.ConsoleApp
 {
     class Program
     {
-        static void Main(string[] args)
+        private static readonly object _consoleLock = new object();
+
+        static async Task Main(string[] args)
         {
-            Console.WriteLine("=== Тестування CRUD сервісу ===");
+            Console.WriteLine("=== Лабораторна робота 2: Багатопотоковість та LINQ ===");
 
-            // Створення сервісу
-            var inverterService = new CrudService<Inverter>();
+            var service = new CrudServiceAsync<Inverter>();
+            int itemsToGenerate = 1500;
 
-            // 1. Create (Створення)
-            var myInverter = new Inverter("Must", "PV18-3024 Pro")
+            Console.WriteLine($"\nГенерація {itemsToGenerate} інверторів...");
+
+            // Паралельне створення об'єктів (Parallel.For)
+            Parallel.For(0, itemsToGenerate, i =>
             {
-                CapacityWatts = 3000,
-                BatteryVoltage = 24,
-                IsHybrid = true
-            };
+                var newInverter = Inverter.CreateNew();
+                
+                // Виводимо перші 5 для демонстрації (блокуємо консоль, щоб текст не "злипнувся")
+                if (i < 5)
+                {
+                    lock (_consoleLock)
+                    {
+                        Console.WriteLine($"[Потік {Thread.CurrentThread.ManagedThreadId}] Створено: {newInverter.Brand} {newInverter.CapacityWatts}W");
+                    }
+                }
+                
+                service.CreateAsync(newInverter).GetAwaiter().GetResult();
+            });
+
+            var allItems = await service.ReadAllAsync();
+            Console.WriteLine($"\nУспішно збережено: {allItems.Count()} інверторів.");
+
+            // Використання LINQ
+            var maxCapacity = allItems.Max(i => i.CapacityWatts);
+            var minCapacity = allItems.Min(i => i.CapacityWatts);
+            var avgCapacity = allItems.Average(i => i.CapacityWatts);
+
+            Console.WriteLine("\n=== Статистика (LINQ) ===");
+            Console.WriteLine($"Максимальна потужність: {maxCapacity} Вт");
+            Console.WriteLine($"Мінімальна потужність: {minCapacity} Вт");
+            Console.WriteLine($"Середня потужність: {Math.Round(avgCapacity, 2)} Вт");
+
+            // Демонстрація пагінації
+            int page = 2;
+            int size = 3;
+            var pagedItems = await service.ReadAllAsync(page, size);
             
-            // Підписка на подію (Делегат)
-            myInverter.OnRepaired += message => Console.WriteLine($"[Сповіщення]: {message}");
+            Console.WriteLine($"\n=== Пагінація (Сторінка {page}, {size} елементи) ===");
+            foreach (var item in pagedItems)
+            {
+                Console.WriteLine($"- {item.Brand} {item.Model} ({item.CapacityWatts}W)");
+            }
 
-            inverterService.Create(myInverter);
-            Console.WriteLine($"Додано інвертор: {myInverter.Brand} {myInverter.Model}");
-
-            // 2. ReadAll (Вивід усіх)
-            var allInverters = inverterService.ReadAll();
-            Console.WriteLine($"\nВсього інверторів у базі: {allInverters.Count()}");
-
-            // Виклик методу (який викличе подію)
-            myInverter.PerformRepair();
-
-            // Виклик статичного методу
-            Device.ShowTotalDevices();
-
-            // Тестування методу розширення на іншому класі
-            var order = new RepairOrder { CustomerName = "Олександр", TotalCost = 1500 };
-            Console.WriteLine($"\nВартість ремонту до знижки: {order.TotalCost} грн");
-            order.ApplyDiscount(10); // Застосовуємо метод розширення
-            Console.WriteLine($"Вартість після знижки (10%): {order.TotalCost} грн");
-
-            // 3. Тестування додаткового завдання (Серіалізація)
-            string filePath = "inverters_data.json";
-            inverterService.Save(filePath);
-            Console.WriteLine($"\nДані збережено у файл {filePath}");
-
-            var newService = new CrudService<Inverter>();
-            newService.Load(filePath);
-            Console.WriteLine($"Завантажено інверторів з файлу: {newService.ReadAll().Count()}");
-
-            Console.ReadLine();
+            // Асинхронне збереження у файл
+            string filePath = "parallel_data.json";
+            Console.WriteLine($"\nЗбереження у файл {filePath}...");
+            bool saved = await service.SaveAsync(filePath);
+            Console.WriteLine(saved ? "Успішно збережено!" : "Помилка збереження.");
         }
     }
 }
