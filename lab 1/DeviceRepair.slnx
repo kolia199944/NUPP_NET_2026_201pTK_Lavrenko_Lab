@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="DeviceRepair.Common/DeviceRepair.Common.csproj" />
+  <Project Path="DeviceRepair.ConsoleApp/DeviceRepair.ConsoleApp.csproj" />
+</Solution>
