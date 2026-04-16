@@ -2,6 +2,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\DeviceRepair.Common\DeviceRepair.Common.csproj" />
+    <ProjectReference Include="..\DeviceRepair.Infrastructure\DeviceRepair.Infrastructure.csproj" />
   </ItemGroup>
 
   <PropertyGroup>
